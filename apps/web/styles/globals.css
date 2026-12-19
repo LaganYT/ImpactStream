@@ -3126,6 +3126,16 @@ a.pg-channel:hover {
   white-space: nowrap;
 }
 
+.navbar .logo::before {
+  content: "";
+  display: inline-block;
+  width: 29px;
+  height: 31px;
+  margin-right: 9px;
+  vertical-align: middle;
+  background: url("/impact.svg") center / 100% 100% no-repeat;
+}
+
 .logo span {
   color: var(--accent);
 }
