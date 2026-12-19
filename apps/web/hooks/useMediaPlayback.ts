@@ -9,14 +9,6 @@ import {
   writeProgress,
 } from "../utils/continueWatching";
 import { tmdbFetch } from "../utils/tmdbClient";
-import {
-  buildVidyMovieUrl,
-  buildVidyTvUrl,
-  getVidyMediaEntry,
-  parseVidyMessageData,
-  toContinueProgress,
-  VIDY_ORIGIN,
-} from "../utils/vidy";
 
 export type PlaybackDetails = {
   title?: string;
@@ -39,8 +31,7 @@ const sameEpisode = (a: EpisodeRef, b: EpisodeRef) =>
   a.season === b.season && a.episode === b.episode;
 
 // Shared state for the movie, TV, and anime watch pages: loads TMDB details,
-// restores and persists continue-watching progress, tracks the active episode,
-// and builds the Vidy embed URL.
+// restores and persists continue-watching progress, and tracks the active episode.
 export function useMediaPlayback({
   tmdbId,
   mediaType,
@@ -52,20 +43,16 @@ export function useMediaPlayback({
   const progressKey = tmdbId ? getContinueKey(mediaType, tmdbId) : null;
 
   const [details, setDetails] = useState<PlaybackDetails | null>(null);
-  // `current` follows whatever the player reports; `loaded` is what the iframe
-  // was opened with. Keeping them apart means the player advancing on its own
-  // doesn't force an iframe reload.
+  // `current` is the selected episode; `loaded` is the one handed to the player.
+  // Keeping them apart lets the picker update without interrupting playback.
   const [current, setCurrent] = useState<EpisodeRef>({ season: 1, episode: 1 });
   const [loaded, setLoaded] = useState<EpisodeRef>({ season: 1, episode: 1 });
   const [episodes, setEpisodes] = useState<EpisodeInfo[] | null>(null);
-  const [resumeSeconds, setResumeSeconds] = useState(0);
   const [isProgressLoaded, setIsProgressLoaded] = useState(false);
   const [endedEpisode, setEndedEpisode] = useState<EpisodeRef | null>(null);
 
   const detailsRef = useRef(details);
   detailsRef.current = details;
-  const currentRef = useRef(current);
-  currentRef.current = current;
 
   const title = details?.title || details?.name || "Untitled";
 
@@ -105,8 +92,8 @@ export function useMediaPlayback({
     setIsProgressLoaded(true);
   }, [progressKey, isEpisodic, initialSeason, initialEpisode]);
 
-  useEffect(() => {
-    if (!progressKey || !isProgressLoaded) return;
+  const resumeSeconds = useMemo(() => {
+    if (!progressKey || !isProgressLoaded) return 0;
 
     const stored = readProgress(progressKey);
     const isSavedEpisode =
@@ -114,7 +101,7 @@ export function useMediaPlayback({
       (Number(stored?.seasonNumber) === loaded.season &&
         Number(stored?.episodeNumber) === loaded.episode);
     const savedTimestamp = Math.floor(Number(stored?.timestamp || 0));
-    setResumeSeconds(isSavedEpisode && savedTimestamp > 0 ? savedTimestamp : 0);
+    return isSavedEpisode && savedTimestamp > 0 ? savedTimestamp : 0;
   }, [progressKey, isEpisodic, isProgressLoaded, loaded.season, loaded.episode]);
 
   useEffect(() => {
@@ -191,51 +178,31 @@ export function useMediaPlayback({
     });
   }, [isEpisodic, isProgressLoaded, current.season, current.episode, saveProgress]);
 
-  useEffect(() => {
-    if (!tmdbId || !isProgressLoaded) return;
+  const reportProgress = useCallback(
+    (timestamp: number, duration: number) => {
+      if (!Number.isFinite(timestamp)) return;
+      const safeTimestamp = Math.max(0, Math.floor(timestamp));
+      const safeDuration = Number.isFinite(duration) ? Math.max(0, Math.floor(duration)) : 0;
+      const { season, episode } = loaded;
 
-    const handleMessage = (event: MessageEvent) => {
-      if (event.origin !== VIDY_ORIGIN) return;
-
-      const message = parseVidyMessageData(event.data) as {
-        type?: string;
-        data?: { event?: string } & Record<string, unknown>;
-      } | null;
-      if (!message) return;
-
-      if (message.type === "PLAYER_EVENT" && message.data?.event === "ended") {
-        setEndedEpisode(currentRef.current);
-        return;
-      }
-
-      if (message.type !== "MEDIA_DATA") return;
-
-      const mediaEntry = getVidyMediaEntry(message.data, tmdbType, tmdbId);
-      if (!mediaEntry) return;
-
-      const { season, episode } = currentRef.current;
-      const next = toContinueProgress(mediaEntry, season, episode);
-      const nextSeason = isEpisodic ? next.seasonNumber || season : 1;
-      const nextEpisode = isEpisodic ? next.episodeNumber || episode : 1;
-
-      // Vidy can advance episodes on its own (autoplayNextEpisode param); follow it.
-      if (isEpisodic && (nextSeason !== season || nextEpisode !== episode)) {
-        setCurrent({ season: nextSeason, episode: nextEpisode });
-      }
-
-      saveProgress(() => ({
-        seasonNumber: nextSeason,
-        episodeNumber: nextEpisode,
-        timestamp: next.timestamp,
-        duration: next.duration,
-        progress: next.progress,
+      saveProgress((stored) => ({
+        ...stored,
+        ...(isEpisodic ? { seasonNumber: season, episodeNumber: episode } : {}),
+        timestamp: safeTimestamp,
+        duration: safeDuration,
+        progress:
+          safeDuration > 0
+            ? Math.max(0, Math.min(100, (safeTimestamp / safeDuration) * 100))
+            : 0,
         updatedAt: new Date().toISOString(),
       }));
-    };
+    },
+    [isEpisodic, loaded, saveProgress]
+  );
 
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
-  }, [tmdbId, tmdbType, isEpisodic, isProgressLoaded, saveProgress]);
+  const reportEnded = useCallback(() => {
+    setEndedEpisode(loaded);
+  }, [loaded]);
 
   const seasonNumbers = useMemo(() => {
     const fromDetails = (details?.seasons || [])
@@ -260,8 +227,6 @@ export function useMediaPlayback({
     setEndedEpisode(null);
   }, []);
 
-  // The "up next" prompt only applies while the ended episode is still current;
-  // if the player auto-advanced by itself, `current` has already moved on.
   const showUpNext = Boolean(endedEpisode && sameEpisode(endedEpisode, current) && nextEpisode);
   const dismissUpNext = useCallback(() => setEndedEpisode(null), []);
 
@@ -270,23 +235,13 @@ export function useMediaPlayback({
   );
 
   // Once playback has started, stay ready while a new season's episodes load so
-  // the iframe isn't unmounted mid-stream.
+  // the player isn't unmounted mid-stream.
   const startedForRef = useRef<string | null>(null);
   const isReady =
     (Boolean(progressKey) && startedForRef.current === progressKey) ||
     (Boolean(details && tmdbId && isProgressLoaded) &&
       (!isEpisodic || Boolean(episodes && episodes.length > 0)));
   if (isReady) startedForRef.current = progressKey;
-
-  const buildEmbedUrl = useCallback(
-    (startAt: number, autoNext = true) => {
-      if (!tmdbId) return "";
-      return isEpisodic
-        ? buildVidyTvUrl(tmdbId, loaded.season, loaded.episode, startAt, autoNext)
-        : buildVidyMovieUrl(tmdbId, startAt);
-    },
-    [tmdbId, isEpisodic, loaded.season, loaded.episode]
-  );
 
   return {
     details,
@@ -302,7 +257,8 @@ export function useMediaPlayback({
     showUpNext,
     dismissUpNext,
     resumeSeconds,
-    buildEmbedUrl,
+    reportProgress,
+    reportEnded,
     selectEpisode,
   };
 }

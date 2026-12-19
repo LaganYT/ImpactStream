@@ -1,5 +1,5 @@
 import { useRouter } from "next/router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FaArrowLeft, FaListUl, FaPlay, FaRedo, FaStepForward, FaTimes } from "react-icons/fa";
 import EpisodeList, { EpisodeInfo } from "./EpisodeList";
 import MediaDetailShell from "./MediaDetailShell";
@@ -52,8 +52,6 @@ function WatchView({ mediaType, tmdbId }: { mediaType: ContinueMediaType; tmdbId
   const [resumeChoice, setResumeChoice] = useState<"pending" | "resume" | "restart">("pending");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [autoNext, setAutoNext] = useState(true);
-  const autoNextRef = useRef(autoNext);
-  autoNextRef.current = autoNext;
 
   useEffect(() => {
     setAutoNext(window.localStorage.getItem(AUTO_NEXT_KEY) !== "false");
@@ -78,15 +76,8 @@ function WatchView({ mediaType, tmdbId }: { mediaType: ContinueMediaType; tmdbId
   };
 
   const startAt = resumeChoice === "restart" ? 0 : playback.resumeSeconds;
-  const { buildEmbedUrl } = playback;
-  // Only rebuilt when a new episode loads; toggling autoplay mid-episode takes
-  // effect from the next episode instead of reloading the player.
-  const embedUrl = useMemo(
-    () => buildEmbedUrl(startAt, autoNextRef.current),
-    [buildEmbedUrl, startAt]
-  );
 
-  if (!playback.isReady) return <div className="loading">Loading...</div>;
+  if (!playback.isReady || !tmdbId) return <div className="loading">Loading...</div>;
 
   const needsResumePrompt =
     resumeChoice === "pending" && playback.resumeSeconds >= MIN_RESUME_PROMPT_SECONDS;
@@ -151,7 +142,17 @@ function WatchView({ mediaType, tmdbId }: { mediaType: ContinueMediaType; tmdbId
             </div>
           </div>
         ) : (
-          <MediaDetailShell title={playback.title} embedUrl={embedUrl} />
+          <MediaDetailShell
+            key={`${playback.loaded.season}:${playback.loaded.episode}:${startAt}`}
+            title={playback.title}
+            mediaType={playback.isEpisodic ? "tv" : "movie"}
+            tmdbId={tmdbId}
+            season={playback.isEpisodic ? playback.loaded.season : undefined}
+            episode={playback.isEpisodic ? playback.loaded.episode : undefined}
+            startAt={startAt}
+            onProgress={playback.reportProgress}
+            onEnded={playback.reportEnded}
+          />
         )}
 
         {playback.showUpNext && playback.nextEpisode ? (

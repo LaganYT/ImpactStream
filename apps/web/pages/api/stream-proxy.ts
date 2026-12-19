@@ -17,7 +17,14 @@ const PRIVATE_IPV6_RANGES = [/^::1?$/, /^f[cd]/, /^fe[89ab]/, /^ff/];
 const MAX_REDIRECTS = 5;
 const EXTERNAL_PROXY_HOSTS = new Set(['cors-proxy.cooks.fyi']);
 
-const getProxyUrl = (url: string) => `/api/stream-proxy?url=${encodeURIComponent(url)}`;
+const REFERER_PROFILES: Record<string, string> = {
+  vidy: 'https://www.vidy.st/',
+};
+
+const getProxyUrl = (url: string, refererProfile?: string) =>
+  `/api/stream-proxy?url=${encodeURIComponent(url)}${
+    refererProfile ? `&referer=${encodeURIComponent(refererProfile)}` : ''
+  }`;
 
 const unwrapExternalProxyUrl = (url: string) => {
   try {
@@ -82,9 +89,21 @@ const isBlockedUrl = async (url: URL) => {
   }
 };
 
+type UpstreamFetchOptions = {
+  referer?: string;
+  range?: string;
+};
+
 // Follows redirects manually so every hop goes through the same address checks.
-const fetchUpstream = async (startUrl: URL, userAgent: string) => {
+const fetchUpstream = async (
+  startUrl: URL,
+  userAgent: string,
+  options: UpstreamFetchOptions = {}
+) => {
   let currentUrl = startUrl;
+  const headers: Record<string, string> = { 'User-Agent': userAgent };
+  if (options.referer) headers.Referer = options.referer;
+  if (options.range) headers.Range = options.range;
 
   for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount += 1) {
     if (await isBlockedUrl(currentUrl)) {
@@ -92,7 +111,7 @@ const fetchUpstream = async (startUrl: URL, userAgent: string) => {
     }
 
     const response = await fetch(currentUrl.toString(), {
-      headers: { 'User-Agent': userAgent },
+      headers,
       redirect: 'manual',
     });
     const location = response.headers.get('location');
@@ -115,7 +134,7 @@ const resolvePlaylistUrl = (value: string, baseUrl: string) => {
   }
 };
 
-const rewritePlaylist = (playlist: string, baseUrl: string) =>
+const rewritePlaylist = (playlist: string, baseUrl: string, refererProfile?: string) =>
   playlist
     .split(/\r?\n/)
     .map((line) => {
@@ -128,11 +147,11 @@ const rewritePlaylist = (playlist: string, baseUrl: string) =>
       if (trimmedLine.startsWith('#')) {
         return line.replace(/URI="([^"]+)"/g, (_match, uri: string) => {
           const resolvedUrl = resolvePlaylistUrl(uri, baseUrl);
-          return `URI="${getProxyUrl(resolvedUrl)}"`;
+          return `URI="${getProxyUrl(resolvedUrl, refererProfile)}"`;
         });
       }
 
-      return getProxyUrl(resolvePlaylistUrl(trimmedLine, baseUrl));
+      return getProxyUrl(resolvePlaylistUrl(trimmedLine, baseUrl), refererProfile);
     })
     .join('\n');
 
@@ -148,6 +167,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(400).json({ message: 'Missing stream URL' });
   }
 
+  const refererParam = req.query.referer;
+  const refererProfile = Array.isArray(refererParam) ? refererParam[0] : refererParam;
+  if (refererProfile !== undefined && refererProfile !== '') {
+    if (typeof refererProfile !== 'string' || !Object.prototype.hasOwnProperty.call(REFERER_PROFILES, refererProfile)) {
+      return res.status(400).json({ message: 'Unsupported referer profile' });
+    }
+  }
+
   let parsedUrl: URL;
 
   try {
@@ -157,10 +184,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
+    const rangeHeader = req.headers.range;
     const upstream = await fetchUpstream(
       parsedUrl,
       req.headers['user-agent'] ||
-        'Mozilla/5.0 (compatible; ImpactStream/1.0; +https://impactstream.vercel.app)'
+        'Mozilla/5.0 (compatible; ImpactStream/1.0; +https://impactstream.vercel.app)',
+      {
+        referer: refererProfile ? REFERER_PROFILES[refererProfile] : undefined,
+        range: typeof rangeHeader === 'string' ? rangeHeader : undefined,
+      }
     );
 
     if (!upstream) {
@@ -184,7 +216,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (isPlaylist) {
       const playlist = await upstreamResponse.text();
       res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
-      return res.status(200).send(rewritePlaylist(playlist, finalUrl.toString()));
+      return res
+        .status(200)
+        .send(rewritePlaylist(playlist, finalUrl.toString(), refererProfile || undefined));
     }
 
     if (contentType) {
@@ -196,11 +230,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       res.setHeader('Content-Length', contentLength);
     }
 
+    const contentRange = upstreamResponse.headers.get('content-range');
+    if (contentRange) {
+      res.setHeader('Content-Range', contentRange);
+    }
+
+    const acceptRanges = upstreamResponse.headers.get('accept-ranges');
+    if (acceptRanges) {
+      res.setHeader('Accept-Ranges', acceptRanges);
+    }
+
     if (!upstreamResponse.body) {
       return res.status(502).json({ message: 'Empty stream response' });
     }
 
-    res.status(200);
+    res.status(upstreamResponse.status);
     Readable.fromWeb(upstreamResponse.body as any).pipe(res);
   } catch (error) {
     console.error('Error proxying stream:', error);

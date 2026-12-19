@@ -124,16 +124,13 @@ export default async function handler(
       episodesPerSeason: seasonSummaries,
       sourceResolutionInput: {
         required: true,
-        strategy: "client",
+        strategy: "server",
+        endpoint: "/api/resolve",
         request: {
           tmdbId: Number(id),
           mediaType: tmdbType,
-          title: payload.title || payload.name || detail.title,
-          year: detail.releaseYear || undefined,
-          seasonId: tmdbType === "tv" ? 1 : undefined,
-          episodeId: tmdbType === "tv" ? 1 : undefined,
-          totalSeasons,
-          imdbId: imdbId || undefined,
+          season: tmdbType === "tv" ? 1 : undefined,
+          episode: tmdbType === "tv" ? 1 : undefined,
         },
       },
     });

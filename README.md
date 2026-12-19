@@ -72,7 +72,19 @@ ImpactStream/
 
 ## Web app
 
-The web app provides movie, TV, anime, and live-TV browsing, TMDB metadata, embedded playback, continue-watching state, program-guide data, and direct download options where available.
+The web app provides movie, TV, anime, and live-TV browsing, TMDB metadata, direct video playback, continue-watching state, program-guide data, and direct download options where available.
+
+### Direct video sources API
+
+`GET` or `POST /api/resolve` resolves direct HLS/MP4 URLs for a movie or TV episode:
+
+- `mediaType`: `movie` or `tv`
+- `tmdbId`: TMDB id
+- `season` and `episode` for TV (default `1`)
+- Optional `server` or `servers` (comma-separated) to choose Vidy servers; otherwise a default set is queried in parallel
+- Optional `title`, `year`, `imdbId`, `originalTitle`, `titleGerman`, and `totalSeasons` overrides. Passing `title` skips the server-side TMDB lookup.
+
+The response contains deduplicated `sources` (raw `url` plus ready-to-play `proxiedUrl`), `subtitles`, and per-server status in `servers`. The player streams through `/api/stream-proxy?url=...&referer=vidy`, which attaches the upstream Referer header, rewrites nested HLS playlists with the same profile, and forwards byte-range requests.
 
 ## Adding another platform
 
