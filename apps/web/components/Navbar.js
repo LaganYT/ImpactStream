@@ -225,7 +225,10 @@ export default function Navbar() {
   return (
     <nav className={`navbar ${isScrolled || isMobileMenuOpen ? "navbar-scrolled" : ""}`}>
       <Link href="/" className="logo" aria-label="ImpactStream home">
-        Impact<span>Stream</span>
+        <svg className="logo-initial" viewBox="0 0 23 20" aria-hidden="true">
+          <path fill="currentColor" d="M0 0h5v20H0z" />
+          <path fill="var(--accent)" d="M8 0 22 9q1.5 1 0 2L8 20v-7l5-3-5-3Z" />
+        </svg>mpact<span>Stream</span>
       </Link>
 
       <div className={`nav-pill desktop-nav ${isSearchOpen ? "searching" : ""}`}>

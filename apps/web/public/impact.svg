@@ -1,7 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">
-  <linearGradient id="red" x2="100%" y2="100%">
-    <stop stop-color="#ff7159"/>
-    <stop offset="1" stop-color="#ff1649"/>
-  </linearGradient>
-  <path fill="url(#red)" d="M0 0 100 50 0 100V72L44 50 0 28Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#101119"/>
+  <path fill="#fff" d="M6 6h5v20H6z"/>
+  <path fill="#ff354b" d="M14 6 28 15q1.5 1 0 2L14 26v-7l5-3-5-3Z"/>
 </svg>
