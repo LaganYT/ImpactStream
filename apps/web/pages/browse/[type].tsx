@@ -237,6 +237,7 @@ export default function BrowsePage() {
         ) : null}
 
         <PosterGrid
+          showSort={false}
           items={items.map(toPosterGridItem)}
           onSelect={(gridItem) => {
             const item = items.find((entry) => mediaItemKey(entry) === gridItem.key);

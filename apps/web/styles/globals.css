@@ -4660,3 +4660,42 @@ a.pg-channel:hover {
     bottom: 1rem;
   }
 }
+
+.row-title {
+  position: relative;
+  flex: none;
+}
+
+.quick-save.icon-button {
+  width: 34px;
+  height: 34px;
+  background: rgba(6, 8, 12, 0.8);
+  border: 1px solid #ffffff45;
+  color: white;
+}
+
+.grid-cell .quick-save,
+.row-title .quick-save {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 2;
+}
+
+.row-title .quick-save { top: calc(0.75rem + 8px); }
+.quick-save.icon-button:hover,
+.quick-save.icon-button[aria-pressed="true"] { background: var(--accent); }
+.billboard-actions { align-items: center; }
+.billboard-actions .quick-save { width: 44px; height: 44px; }
+.grid-tools { margin: 1rem 0; color-scheme: dark; }
+.grid-tools select { cursor: pointer; }
+
+@media (max-width: 768px) {
+  .billboard-side { display: flex; bottom: 42px; left: var(--side-gutter); right: auto; }
+  .billboard-side .rank-pill { display: none; }
+  .billboard-content { bottom: 86px; }
+  .billboard-actions { gap: 6px; }
+  .billboard-actions .btn-play,
+  .billboard-actions .btn-more-info { padding: 0.65rem 0.75rem; font-size: 0.82rem; }
+  .billboard-actions .quick-save { width: 36px; height: 36px; }
+}

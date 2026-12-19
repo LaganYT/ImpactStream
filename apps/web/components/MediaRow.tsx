@@ -1,3 +1,5 @@
+import QuickSave, { SaveEntry } from "./QuickSave";
+import { useMyList } from "../utils/myList";
 import Link from "next/link";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { FaChevronLeft, FaChevronRight, FaStar } from "react-icons/fa";
@@ -5,6 +7,7 @@ import { FaChevronLeft, FaChevronRight, FaStar } from "react-icons/fa";
 export type MediaRowItem = {
   id: number | string;
   title: string;
+  entry?: SaveEntry;
   imageUrl: string;
   rating?: number;
   // Shown in the accent color right after the rating, e.g. "S2.E4".
@@ -184,6 +187,7 @@ export default function MediaRow({
   onItemClick,
   renderCorner,
 }: Props) {
+  const list = useMyList();
   if (items && items.length === 0) return null;
 
   return (
@@ -192,13 +196,15 @@ export default function MediaRow({
       <RowScroller label={typeof title === "string" ? title : "row"}>
         {items ? (
           items.map((item) => (
-            <MediaCard
-              key={item.id}
-              item={item}
-              shape={shape}
-              corner={renderCorner?.(item)}
-              onClick={() => onItemClick(item)}
-            />
+            <div className="row-title" key={item.id}>
+              <MediaCard
+                item={item}
+                shape={shape}
+                corner={renderCorner?.(item)}
+                onClick={() => onItemClick(item)}
+              />
+              {item.entry && <QuickSave entry={item.entry} list={list} />}
+            </div>
           ))
         ) : (
           <SkeletonCards shape={shape} />

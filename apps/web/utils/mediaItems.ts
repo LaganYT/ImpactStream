@@ -27,11 +27,22 @@ export type TmdbPage<T = TmdbListItem> = {
 
 export const mediaItemKey = (item: TmdbListItem) => `${getMediaType(item)}-${item.id}`;
 
+export function saveEntry(item: TmdbListItem) {
+  return {
+    ...toTitleRef(item),
+    title: getTitle(item),
+    posterPath: item.poster_path || null,
+    year: getYear(item),
+    rating: item.vote_average,
+  };
+}
+
 export function toPosterGridItem(item: TmdbListItem): PosterGridItem {
   return {
     key: mediaItemKey(item),
+    entry: saveEntry(item),
     title: getTitle(item),
-    posterUrl: posterUrl(item.poster_path),
+    posterUrl: posterUrl(item.poster_path, "w342"),
     label: typeLabel(item),
     year: getYear(item),
     rating: item.vote_average,
@@ -139,8 +150,9 @@ export function toRowItem(
 ): MediaRowItem {
   return {
     id: mediaItemKey(item),
+    entry: saveEntry(item),
     title: getTitle(item),
-    imageUrl: shape === "backdrop" ? backdropUrl(item.backdrop_path) : posterUrl(item.poster_path),
+    imageUrl: shape === "backdrop" ? backdropUrl(item.backdrop_path) : posterUrl(item.poster_path, "w342"),
     rating: item.vote_average,
     details: [getYear(item), typeLabel(item)],
     badge: options.badge ? releaseBadge(item) : undefined,

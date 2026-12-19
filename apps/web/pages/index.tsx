@@ -15,6 +15,7 @@ import {
   getYear,
   mediaItemKey,
   normalizeListItems,
+  saveEntry,
   pickLogoUrl,
   pickTrailerKey,
   TmdbImages,
@@ -43,6 +44,7 @@ function toBillboardItem(
   const rank = trending.filter((entry) => getMediaType(entry) === type).indexOf(item) + 1;
   return {
     id: mediaItemKey(item),
+    entry: saveEntry(item),
     title: getTitle(item),
     backdropUrl: backdropUrl(item.backdrop_path, "w1280"),
     logoUrl: pickLogoUrl(details?.images),

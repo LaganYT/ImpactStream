@@ -1,3 +1,5 @@
+import QuickSave, { SaveEntry } from "./QuickSave";
+import { useMyList } from "../utils/myList";
 import { useCallback, useEffect, useState } from "react";
 import { FaFilm, FaInfoCircle, FaPlay, FaStar } from "react-icons/fa";
 import TrailerDialog from "./TrailerDialog";
@@ -5,6 +7,7 @@ import TrailerDialog from "./TrailerDialog";
 export type BillboardItem = {
   id: string;
   title: string;
+  entry?: SaveEntry;
   backdropUrl: string;
   logoUrl?: string | null;
   overview?: string;
@@ -24,6 +27,7 @@ type Props = {
 };
 
 export default function Billboard({ items, onPlay, onInfo, intervalMs = 9000 }: Props) {
+  const list = useMyList();
   const [activeIndex, setActiveIndex] = useState(0);
   const [trailerItem, setTrailerItem] = useState<BillboardItem | null>(null);
   const index = items.length ? activeIndex % items.length : 0;
@@ -45,10 +49,12 @@ export default function Billboard({ items, onPlay, onInfo, intervalMs = 9000 }: 
   return (
     <section className="billboard" aria-roledescription="carousel" aria-label="Featured titles">
       <div className="billboard-backdrop">
-        {items.map((item, itemIndex) => (
+        {items.map((item, itemIndex) => (itemIndex === index || itemIndex === (index + 1) % items.length) && (
           <img
             key={item.id}
             src={item.backdropUrl}
+            srcSet={item.backdropUrl.replace("/w1280/", "/w780/") + " 780w, " + item.backdropUrl + " 1280w"}
+            fetchPriority={itemIndex === index ? "high" : "low"}
             alt=""
             className={itemIndex === index ? "active" : undefined}
           />
@@ -82,6 +88,7 @@ export default function Billboard({ items, onPlay, onInfo, intervalMs = 9000 }: 
           <button className="btn-more-info" onClick={() => onInfo(spotlight)}>
             <FaInfoCircle /> More info
           </button>
+          {spotlight.entry && <QuickSave entry={spotlight.entry} list={list} />}
           {spotlight.trailerKey ? (
             <button className="btn-more-info" onClick={() => setTrailerItem(spotlight)}>
               <FaFilm /> Trailer
