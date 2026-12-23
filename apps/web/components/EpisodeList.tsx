@@ -27,6 +27,8 @@ type Props = {
   seasons?: number[];
   season: number;
   activeEpisode?: number;
+  /** Percent watched of the active episode. */
+  activeProgress?: number;
   onSeasonChange: (season: number) => void;
   onEpisodeSelect: (episode: number) => void;
   onEpisodeDownload?: (episode: number) => void;
@@ -50,6 +52,7 @@ export default function EpisodeList({
   seasons,
   season,
   activeEpisode,
+  activeProgress = 0,
   onSeasonChange,
   onEpisodeSelect,
   onEpisodeDownload,
@@ -188,6 +191,19 @@ export default function EpisodeList({
           const airs = upcomingLabel(episode);
           const rating =
             episode.vote_average && episode.vote_average > 0 ? episode.vote_average.toFixed(1) : null;
+          const progressBar =
+            isActive && activeProgress > 0 ? (
+              <span
+                className="cw-progress-bar"
+                role="progressbar"
+                aria-label="Watched"
+                aria-valuenow={activeProgress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <span className="cw-progress-fill" style={{ width: `${activeProgress}%` }} />
+              </span>
+            ) : null;
 
           if (view === "grid") {
             return (
@@ -198,6 +214,7 @@ export default function EpisodeList({
               >
                 <img src={stillUrl(episode)} alt="" loading="lazy" />
                 {renderDownload(episode)}
+                {progressBar}
                 <div className="episode-card-body">
                   <span className="episode-card-kicker">Episode {episode.episode_number}</span>
                   <h4>{title}</h4>
@@ -229,6 +246,7 @@ export default function EpisodeList({
                 <span className="episode-play">
                   <FaPlay />
                 </span>
+                {progressBar}
               </div>
               <div className="episode-details">
                 <div className="episode-title-row">

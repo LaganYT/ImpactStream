@@ -59,6 +59,8 @@ export function useMediaPlayback({
   const [loaded, setLoaded] = useState<EpisodeRef>({ season: 1, episode: 1 });
   const [episodes, setEpisodes] = useState<EpisodeInfo[] | null>(null);
   const [resumeSeconds, setResumeSeconds] = useState(0);
+  // Percent watched of the current episode, kept live for the UI.
+  const [progressPercent, setProgressPercent] = useState(0);
   const [isProgressLoaded, setIsProgressLoaded] = useState(false);
   const [endedEpisode, setEndedEpisode] = useState<EpisodeRef | null>(null);
 
@@ -151,8 +153,10 @@ export function useMediaPlayback({
 
       const stored = readProgress(progressKey) || {};
       const latestDetails = detailsRef.current;
+      const next = update(stored);
+      setProgressPercent(Math.round(Number(next.progress || 0)));
       writeProgress(progressKey, {
-        ...update(stored),
+        ...next,
         title: latestDetails?.title || latestDetails?.name || stored.title,
         posterPath: latestDetails?.poster_path || stored.posterPath,
         mediaType,
@@ -326,6 +330,7 @@ export function useMediaPlayback({
     showUpNext,
     dismissUpNext,
     resumeSeconds,
+    progressPercent,
     buildEmbedUrl,
     selectEpisode,
     saveTime,

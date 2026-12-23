@@ -270,6 +270,7 @@ function WatchView({ mediaType, tmdbId }: { mediaType: ContinueMediaType; tmdbId
             tmdbId={tmdbId}
             seasons={playback.seasonNumbers}
             current={playback.current}
+            progress={playback.progressPercent}
             onSelect={playEpisode}
             onClose={() => setIsDrawerOpen(false)}
           />
@@ -324,12 +325,14 @@ function EpisodeDrawer({
   tmdbId,
   seasons,
   current,
+  progress,
   onSelect,
   onClose,
 }: {
   tmdbId: string;
   seasons: number[];
   current: EpisodeRef;
+  progress: number;
   onSelect: (ref: EpisodeRef) => void;
   onClose: () => void;
 }) {
@@ -372,6 +375,7 @@ function EpisodeDrawer({
           seasons={seasons}
           season={season}
           activeEpisode={season === current.season ? current.episode : undefined}
+          activeProgress={progress}
           onSeasonChange={setSeason}
           onEpisodeSelect={(episode) => onSelect({ season, episode })}
         />

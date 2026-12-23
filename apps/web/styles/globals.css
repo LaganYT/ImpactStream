@@ -2837,6 +2837,13 @@ button:active {
   z-index: 1;
 }
 
+/* Cards keep their title along the bottom, so the bar sits at the top there. */
+.episode-card > .cw-progress-bar {
+  top: 0.5rem;
+  bottom: auto;
+  z-index: 2;
+}
+
 .episode-drawer .episodes-section {
   margin-top: 0;
 }
