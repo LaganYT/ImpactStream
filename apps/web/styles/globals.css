@@ -2714,6 +2714,21 @@ button:active {
   background: rgba(255, 255, 255, 0.16);
 }
 
+.watch-sources {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.watch-sources .watch-bar-button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.watch-sources .watch-bar-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .watch-autonext {
   display: inline-flex;
   align-items: center;
@@ -2964,6 +2979,11 @@ a.pg-channel:hover {
   }
 
   .watch-bar-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .watch-sources {
     width: 100%;
     justify-content: flex-end;
   }

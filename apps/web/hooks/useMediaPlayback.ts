@@ -237,6 +237,30 @@ export function useMediaPlayback({
     return () => window.removeEventListener("message", handleMessage);
   }, [tmdbId, tmdbType, isEpisodic, isProgressLoaded, saveProgress]);
 
+  // For players that report position directly rather than through Vidy.
+  const saveTime = useCallback(
+    (time: number, duration: number) => {
+      saveProgress((stored) => ({
+        ...stored,
+        timestamp: Math.floor(time),
+        duration: Math.floor(duration),
+        progress: Math.max(0, Math.min(100, (time / duration) * 100)),
+        updatedAt: new Date().toISOString(),
+      }));
+    },
+    [saveProgress]
+  );
+
+  const markEnded = useCallback(() => {
+    saveProgress((stored) => ({ ...stored, timestamp: 0, progress: 100 }));
+    setEndedEpisode(currentRef.current);
+  }, [saveProgress]);
+
+  const readPosition = useCallback(
+    () => Math.floor(Number((progressKey && readProgress(progressKey)?.timestamp) || 0)),
+    [progressKey]
+  );
+
   const seasonNumbers = useMemo(() => {
     const fromDetails = (details?.seasons || [])
       .map((season) => season.season_number)
@@ -304,5 +328,8 @@ export function useMediaPlayback({
     resumeSeconds,
     buildEmbedUrl,
     selectEpisode,
+    saveTime,
+    markEnded,
+    readPosition,
   };
 }
