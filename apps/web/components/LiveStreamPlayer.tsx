@@ -119,7 +119,7 @@ export default function LiveStreamPlayer({
             <button onClick={retryStream} className="retry-button">
               Retry Stream
             </button>
-            <button onClick={() => window.open(src, "_blank")} className="open-tab-button">
+            <button onClick={() => window.open(src, "_blank", "noopener")} className="open-tab-button">
               Open in New Tab
             </button>
           </div>

@@ -17,6 +17,9 @@ const PRIVATE_IPV6_RANGES = [/^::1?$/, /^f[cd]/, /^fe[89ab]/, /^ff/];
 const MAX_REDIRECTS = 5;
 const EXTERNAL_PROXY_HOSTS = new Set(['cors-proxy.cooks.fyi']);
 
+// Anything else is sent as plain bytes, which players accept and browsers download.
+const MEDIA_CONTENT_TYPE = /^(video\/|audio\/|image\/(?!svg)|text\/vtt\b|application\/(octet-stream|mp4|dash\+xml)\b)/i;
+
 const getProxyUrl = (url: string) => `/api/stream-proxy?url=${encodeURIComponent(url)}`;
 
 const unwrapExternalProxyUrl = (url: string) => {
@@ -141,6 +144,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ message: 'Method not allowed' });
   }
 
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', 'sandbox');
+
   const urlParam = req.query.url;
   const targetUrl = Array.isArray(urlParam) ? urlParam[0] : urlParam;
 
@@ -187,9 +193,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).send(rewritePlaylist(playlist, finalUrl.toString()));
     }
 
-    if (contentType) {
-      res.setHeader('Content-Type', contentType);
-    }
+    res.setHeader(
+      'Content-Type',
+      MEDIA_CONTENT_TYPE.test(contentType) ? contentType : 'application/octet-stream'
+    );
 
     const contentLength = upstreamResponse.headers.get('content-length');
     if (contentLength) {
