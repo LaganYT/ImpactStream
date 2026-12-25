@@ -60,6 +60,10 @@ export default async function handler(
     });
   }
 
+  if (!/^\d+$/.test(id)) {
+    return res.status(400).json({ error: "Invalid `id`." });
+  }
+
   try {
     const payload = await tmdbGet<TmdbDetailPayload>(`/${tmdbType}/${id}`, {
       append_to_response: "external_ids",
